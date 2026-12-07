@@ -1,0 +1,48 @@
+<!doctype html>
+<html lang="az">
+  <head>
+    <meta charset="UTF-8" />
+    <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+    <meta name="theme-color" content="#f4f1ea" />
+    <script>
+      // Set the theme before first paint (no light flash in dark mode).
+      try {
+        var t = localStorage.getItem('gencplus.theme')
+        if (t !== 'light' && t !== 'dark') t = matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light'
+        document.documentElement.dataset.theme = t
+        if (t === 'dark') document.querySelector('meta[name="theme-color"]').setAttribute('content', '#12110f')
+      } catch (e) {}
+    </script>
+    <meta name="description" content="Gənc+: boş vaxtını yox, həyatını doldur. Fəaliyyət tap, iştirakçı tap, birlikdə vaxt keçir." />
+    <style>
+      /* First paint while the app loads: the same loader the app uses, no fonts needed. */
+      #splash { position: fixed; inset: 0; display: grid; place-content: center; justify-items: center; gap: 18px; background: #f4f1ea; }
+      [data-theme='dark'] #splash { background: #12110f; }
+      #splash > * { animation: splash-in 0.3s ease 0.25s backwards; }
+      #splash b { width: 56px; height: 56px; display: grid; place-items: center; border-radius: 12px; background: #1a1814; color: #e2432a; font: 800 44px/1 system-ui, sans-serif; padding-bottom: 4px; box-sizing: border-box; animation: splash-in 0.3s ease 0.25s backwards, splash-sway 1.8s ease-in-out infinite; }
+      [data-theme='dark'] #splash b { background: #f1ece2; color: #ff5b3d; }
+      #splash span { display: flex; gap: 6px; }
+      #splash i { width: 11px; height: 11px; box-sizing: border-box; border-radius: 50%; border: 1.5px solid #1a1814; animation: splash-seat 1.8s ease infinite; }
+      [data-theme='dark'] #splash i { border-color: #f1ece2; }
+      #splash i:nth-child(2) { animation-delay: 0.15s; }
+      #splash i:nth-child(3) { animation-delay: 0.3s; }
+      #splash i:nth-child(4) { animation-delay: 0.45s; }
+      @keyframes splash-in { from { opacity: 0; } }
+      @keyframes splash-sway { 0%, 100% { transform: rotate(-7deg); } 50% { transform: rotate(7deg) translateY(-6px); } }
+      @keyframes splash-seat { 0%, 12% { background: transparent; } 22%, 72% { background: #e2432a; border-color: #e2432a; } 88%, 100% { background: transparent; } }
+      @media (prefers-reduced-motion: reduce) { #splash * { animation: none !important; } }
+    </style>
+    <title>Gənc+ · Boş vaxtını yox, həyatını doldur</title>
+  </head>
+  <body>
+    <div id="root">
+      <div id="splash" role="status" aria-label="Yüklənir">
+        <b aria-hidden="true">+</b>
+        <span aria-hidden="true"><i></i><i></i><i></i><i></i></span>
+      </div>
+    </div>
+    <noscript>Gənc+ işləmək üçün JavaScript tələb edir. Brauzerinizdə JavaScript-i aktiv edin.</noscript>
+    <script type="module" src="/src/main.tsx"></script>
+  </body>
+</html>

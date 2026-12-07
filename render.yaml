@@ -1,0 +1,47 @@
+# Render Blueprint — backend API (free plan).
+# Render dashboard → New → Blueprint → pick this repo.
+services:
+  - type: web
+    name: genc-plus-api
+    runtime: node
+    plan: free
+    rootDir: server
+    buildCommand: npm ci --include=dev && npm run build
+    startCommand: npm start
+    healthCheckPath: /api/health
+    envVars:
+      - key: NODE_ENV
+        value: production
+      - key: NODE_VERSION
+        value: "22"
+      - key: JWT_SECRET
+        generateValue: true
+      # Neon connection string, e.g. postgresql://user:pass@ep-xxx.eu-central-1.aws.neon.tech/neondb?sslmode=require
+      - key: DATABASE_URL
+        sync: false
+      # Frontend URL(s), comma-separated, e.g. https://genc-plus.vercel.app
+      - key: CLIENT_ORIGIN
+        sync: false
+      # Admin account created on first start
+      - key: ADMIN_EMAIL
+        sync: false
+      - key: ADMIN_PASSWORD
+        sync: false
+      # SMTP for moderation letters (SMTP_PASS = app password)
+      - key: SMTP_HOST
+        sync: false
+      - key: SMTP_PORT
+        value: "465"
+      - key: SMTP_USER
+        sync: false
+      - key: SMTP_PASS
+        sync: false
+      - key: MAIL_FROM
+        sync: false
+      - key: CONTACT_TO
+        sync: false
+      - key: CONTACT_EMAIL
+        sync: false
+      # Public address of the site, for buttons and links inside emails
+      - key: SITE_URL
+        sync: false
