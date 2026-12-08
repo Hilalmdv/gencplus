@@ -43,9 +43,9 @@ services:
         sync: false
       - key: MAIL_RELAY_SECRET
         sync: false
-      # Plain-text letters: HTML from a new Gmail account lands in spam.
+      # html = the designed letters; text = plain text only (new Gmail senders' HTML may land in spam).
       - key: MAIL_FORMAT
-        value: text
+        value: html
       - key: CONTACT_TO
         sync: false
       - key: CONTACT_EMAIL

@@ -37,10 +37,12 @@ export function activityActions(ask: ReturnType<typeof useAdmin>['ask'], changed
           changed()
         },
       }),
-    unhide: (a: { id: number; title: string }) =>
+    unhide: (a: { id: number; title: string; ownerName: string; ownerEmail?: string; official?: boolean; hiddenReason?: string }) =>
       ask({
         title: 'Elanı yenidən göstər',
         target: a.title,
+        // The owner was told why it was hidden, so they hear that it is back.
+        mailTo: a.official || !a.hiddenReason ? undefined : (a.ownerEmail ?? a.ownerName),
         confirm: 'Göstər',
         reason: 'none',
         note: 'Elan yenidən hamıya görünəcək.',
@@ -76,7 +78,7 @@ export default function ActivitiesPage() {
   const [params, setParams] = useSearchParams()
   const fresh = Number(params.get('new')) || 0
   const status = (params.get('status') as Status) || 'all'
-  const [q, setQ] = useState('')
+  const [q, setQ] = useState(params.get('q')?.trim() ?? '')
   const [rows, setRows] = useState<AdminActivity[] | null>(null)
   const [error, setError] = useState<unknown>(null)
   const act = activityActions(ask, changed)
@@ -89,7 +91,7 @@ export default function ActivitiesPage() {
   return (
     <>
       <PageHead title="Elanlar" sub="Saytdakı bütün elanlar, gizlədilənlər də daxil">
-        <SearchBox placeholder="Başlıq, təşkilatçı və ya email…" onChange={setQ} />
+        <SearchBox placeholder="Başlıq, təşkilatçı və ya email…" onChange={setQ} initial={q} />
         <Link to="/admin/activities/new" className="ad-btn ad-btn-primary">
           <Plus size={16} /> Yeni elan
         </Link>
@@ -173,7 +175,7 @@ export default function ActivitiesPage() {
                           </Link>
                         )}
                         {a.hiddenAt ? (
-                          <button className="ad-btn ad-btn-sm" onClick={() => act.unhide(ref)}>
+                          <button className="ad-btn ad-btn-sm" onClick={() => act.unhide({ ...ref, hiddenReason: a.hiddenReason })}>
                             <Eye size={14} /> Göstər
                           </button>
                         ) : (

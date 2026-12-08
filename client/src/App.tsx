@@ -1,5 +1,5 @@
 import { lazy, Suspense, useEffect, useState } from 'react'
-import { Link, NavLink, Route, Routes, useLocation } from 'react-router-dom'
+import { Link, Navigate, NavLink, Route, Routes, useLocation } from 'react-router-dom'
 import { Compass, Moon, Plus, Search, Sun, UserRound } from 'lucide-react'
 import { useAuth } from './auth'
 import { useServerWaking } from './api'
@@ -131,6 +131,7 @@ export default function App() {
           <Route path="/activity/:id/edit" element={<NewActivity />} />
           <Route path="/new" element={<NewActivity />} />
           <Route path="/login" element={<Login />} />
+          <Route path="/register" element={<Navigate to="/login?mode=register" replace />} />
           <Route path="/sifre-berpa" element={<ForgotPassword />} />
           <Route path="/sifre-yenile" element={<ResetPassword />} />
           <Route path="/me" element={<Profile />} />

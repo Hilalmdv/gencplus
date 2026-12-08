@@ -136,6 +136,7 @@ const all: [string, Letter][] = [
   ["userUnblocked", letters.userUnblocked(name)],
   ["userDeleted", letters.userDeleted(name, reason)],
   ["activityHidden", letters.activityHidden(name, title, 7, reason)],
+  ["activityRestored", letters.activityRestored(name, title, 7)],
   ["activityDeleted", letters.activityDeleted(name, title, reason)],
   ["reportReceived", letters.reportReceived(name, title, reason)],
   ["reportActioned (hidden)", letters.reportActioned(name, title, "hidden")],
@@ -203,6 +204,7 @@ describe("letters", () => {
       userUnblocked: "Gənc+ hesabınız yenidən aktivdir",
       userDeleted: "Gənc+ hesabınız silindi",
       activityHidden: `Elanınız gizlədildi: ${title}`,
+      activityRestored: `Elanınız yenidən görünür: ${title}`,
       activityDeleted: `Elanınız silindi: ${title}`,
       reportReceived: `Şikayətinizi aldıq: ${title}`,
       "reportActioned (hidden)": `Şikayətiniz əsasında tədbir görüldü: ${title}`,
@@ -247,6 +249,29 @@ describe("letters", () => {
     expect(row.status).toBe("sent");
     expect(row.body + row.html).not.toContain("TopSecretToken_123");
     expect(row.body).toContain("token=••••••");
+  });
+
+  it("the reset letter fits both versions: one link in the text, the button and its address in HTML", async () => {
+    const to = "reset.wording@test.invalid";
+    const url = "https://genc.test/sifre-yenile?token=Wording_1";
+    await sendMail(to, letters.passwordReset("A", to, url, 30));
+    const sent = outbox().find((m) => m.to === to)!;
+    expect(sent.text.split(url)).toHaveLength(2);
+    expect(sent.text).not.toMatch(/düymə/i);
+    expect(sent.html).toContain("Düymə işləmirsə");
+    expect(sent.html.split(`href="${url}"`)).toHaveLength(3);
+  });
+
+  it("the test letter says which form members get", () => {
+    const intro = () => letters.test("A").intro!.join(" ");
+    expect(intro()).toContain("bu dizaynla");
+    process.env.MAIL_FORMAT = "text";
+    try {
+      expect(intro()).toContain("sadə mətn");
+      expect(intro()).not.toContain("bu dizaynla");
+    } finally {
+      delete process.env.MAIL_FORMAT;
+    }
   });
 
   it("records a failure instead of throwing, and honours replyTo", async () => {

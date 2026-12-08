@@ -215,7 +215,8 @@ describe("posts", () => {
     expect(await lastLog()).toMatchObject({ action: "hide", target_id: post.id, reason: "Məkan mövcud deyil" });
 
     const un = await A().post(`/admin/activities/${post.id}/unhide`);
-    expect(un.status).toBe(200);
+    expect(un.body).toEqual({ ok: true, mail: "sent" });
+    expect(outbox().find((m) => m.to === owner.email && m.subject === "Elanınız yenidən görünür: Gizlədiləcək elan")).toBeTruthy();
     expect((await t.http().get(`/api/activities/${post.id}`)).status).toBe(200);
     expect((await A().post(`/admin/activities/${post.id}/unhide`)).status).toBe(400);
   });
@@ -226,6 +227,8 @@ describe("posts", () => {
     const res = await A().post(`/admin/activities/${quiet.id}/hide`, {});
     expect(res.body).toEqual({ ok: true, mail: null });
     expect(await mailsTo(owner.email)).toHaveLength(1); // only the welcome letter
+    expect((await A().post(`/admin/activities/${quiet.id}/unhide`)).body).toEqual({ ok: true, mail: null });
+    expect(await mailsTo(owner.email)).toHaveLength(1);
 
     const official = await t.createActivity(admin, { title: "Rəsmi tədbir" });
     const hid = await A().post(`/admin/activities/${official.id}/hide`, { reason: "Tarix dəyişdi" });

@@ -300,7 +300,9 @@ export default function ActivityPage() {
               </span>
             </h2>
             <p className="muted">
-              Təşkilatçının qrupunda artıq {a.groupSize} nəfər var, daha {a.spots} nəfər axtarılır.
+              Təşkilatçının qrupunda {a.groupSize} nəfər var
+              {a.joined > 0 && `, ${a.joined} nəfər qoşulub`}.{' '}
+              {a.isFull ? 'Bütün yerlər tutulub.' : `Daha ${openSlots} nəfər axtarılır.`}
             </p>
             <ul className="people">
               <li>

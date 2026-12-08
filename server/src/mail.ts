@@ -8,8 +8,8 @@
  * would have gone out.
  *
  * Every letter is described once as a `Letter` (headline, details, reason, button …)
- * and rendered twice: as a branded HTML email and as plain text. With MAIL_FORMAT=text only the
- * plain text is sent (see plainMail below).
+ * and rendered twice: as a branded HTML email and as plain text; both go out in one message.
+ * MAIL_FORMAT=text sends members only the plain text (see plainMail below).
  */
 import nodemailer from "nodemailer";
 import { query } from "./db.js";
@@ -98,7 +98,10 @@ export type Letter = {
   reason?: { label?: string; text: string };
   quote?: { label: string; text: string };
   after?: string[];
-  /** `required`: the letter is useless without the link, so plain-text mode keeps it. */
+  /**
+   * `required`: the letter is useless without the link. Plain-text mode keeps it, and the HTML
+   * version prints the address under the button for mail apps that do not open it.
+   */
   cta?: { label: string; url: string; required?: boolean };
   note?: string;
   /** Who signs: the whole team or the moderators. */
@@ -198,6 +201,9 @@ function renderHtml(l: Letter) {
   </td>
 </tr></table>`);
   }
+  if (l.cta?.required) {
+    blocks.push(`<p style="margin:12px 0 0;font:13px/1.6 ${FONT};color:${COLORS.muted}">Düymə işləmirsə, bu linki brauzerə köçürün:<br><a href="${esc(l.cta.url)}" target="_blank" style="color:${COLORS.ink2};word-break:break-all">${esc(l.cta.url)}</a></p>`);
+  }
   if (l.note) blocks.push(`<p style="margin:12px 0 0;font:13px/1.6 ${FONT};color:${COLORS.muted}">${lines(l.note)}</p>`);
 
   const signer = l.from === "moderation" ? "Gənc+ moderasiya komandası" : "Gənc+ komandası";
@@ -262,7 +268,7 @@ function renderHtml(l: Letter) {
  * a link to a free host (*.vercel.app) to spam, while plain text without such links reaches the inbox.
  * Letters to the team keep their links: they go to the team's own mailbox.
  */
-const plainMail = () => (process.env.MAIL_FORMAT || "").trim().toLowerCase() === "text";
+export const plainMail = () => (process.env.MAIL_FORMAT || "").trim().toLowerCase() === "text";
 
 function renderText(l: Letter, links = true) {
   const out: string[] = [l.title, ""];
@@ -380,17 +386,14 @@ export const letters = {
     tone: "brand",
     label: "Şifrə bərpası",
     title: "Şifrənizi yeniləyin",
-    intro: [`Salam, ${name}. Hesabınız üçün şifrə bərpası sorğusu aldıq. Yeni şifrə təyin etmək üçün aşağıdakı düyməyə basın.`],
+    intro: [`Salam, ${name}. Hesabınız üçün şifrə bərpası sorğusu aldıq. Yeni şifrə təyin etmək üçün aşağıdakı linkə keçin.`],
     rows: [
       ["Hesab", email],
       ["Sorğu vaxtı", when()],
       ["Link etibarlıdır", `${minutes} dəqiqə, bir dəfə`],
     ],
     cta: { label: "Yeni şifrə təyin et", url, required: true },
-    note: `Düymə işləmirsə, bu linki brauzerə köçürün:
-${url}
-
-Bu sorğunu siz göndərməmisinizsə, məktubu nəzərə almayın: şifrəniz dəyişməyəcək və hesabınız təhlükəsizdir.`,
+    note: `Bu sorğunu siz göndərməmisinizsə, məktubu nəzərə almayın: şifrəniz dəyişməyəcək və hesabınız təhlükəsizdir.`,
   }),
 
   passwordChanged: (name: string, email: string): Letter => ({
@@ -474,6 +477,18 @@ Bu sorğunu siz göndərməmisinizsə, məktubu nəzərə almayın: şifrəniz d
     reason: { text: reason },
     after: ["Elanı düzəldib bu məktuba qısa izah yazsanız, yenidən baxıb aça bilərik."],
     cta: { label: "Elanı redaktə et", url: `${siteUrl()}/activity/${id}/edit` },
+    from: "moderation",
+  }),
+
+  activityRestored: (name: string, title: string, id: number): Letter => ({
+    subject: `Elanınız yenidən görünür: ${title}`,
+    tone: "ok",
+    label: "Moderasiya",
+    title: "Elanınız yenidən görünür",
+    intro: [`Salam, ${name}. Elanınıza yenidən baxdıq: o, artıq bütün istifadəçilərə görünür və insanlar yenə qoşula bilər.`],
+    rows: [["Elan", title]],
+    after: ["Anlayışınız üçün təşəkkür edirik."],
+    cta: { label: "Elana bax", url: `${siteUrl()}/activity/${id}` },
     from: "moderation",
   }),
 
@@ -620,7 +635,11 @@ Bu sorğunu siz göndərməmisinizsə, məktubu nəzərə almayın: şifrəniz d
     tone: "ok",
     label: "Test",
     title: "Məktublar işləyir",
-    intro: ["Bu məktubu aldınızsa, Gənc+ saytının SMTP ayarları düzgündür: istifadəçilərə gedən bütün bildirişlər bu dizaynla çatacaq."],
+    intro: [
+      plainMail()
+        ? "Bu məktubu aldınızsa, Gənc+ saytının mail ayarları düzgündür. İstifadəçilərə bildirişlər dizaynsız, sadə mətn kimi gedir (MAIL_FORMAT=text)."
+        : "Bu məktubu aldınızsa, Gənc+ saytının mail ayarları düzgündür: istifadəçilərə gedən bütün bildirişlər bu dizaynla çatacaq.",
+    ],
     rows: [
       ["Göndərən", by],
       ["Server", mailRoute()],

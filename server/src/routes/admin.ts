@@ -221,8 +221,13 @@ adminRouter.post("/admin/activities/:id/unhide", async (req, res) => {
   const a = await targetActivity(req);
   if (!a.hidden_at) throw new HttpError(400, "Elan gizli deyil");
   await query("UPDATE activities SET hidden_at = NULL, hidden_reason = '' WHERE id = $1", [a.id]);
+  let mail: string | null = null;
+  // Only the owner who was told why it was hidden hears that it is back.
+  if (a.hidden_reason && a.owner_role !== "admin") {
+    mail = await sendMail(a.owner_email, letters.activityRestored(a.owner_name, a.title, a.id));
+  }
   await log(req, "unhide", "activity", a.id, a.title);
-  res.json({ ok: true, mail: null });
+  res.json({ ok: true, mail });
 });
 
 adminRouter.delete("/admin/activities/:id", async (req, res) => {

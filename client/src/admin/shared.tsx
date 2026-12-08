@@ -60,8 +60,8 @@ export function Tabs<T extends string>({ value, onChange, items }: { value: T; o
 }
 
 /** Search box that reports its value 300 ms after typing stops. */
-export function SearchBox({ placeholder, onChange }: { placeholder: string; onChange: (v: string) => void }) {
-  const [v, setV] = useState('')
+export function SearchBox({ placeholder, onChange, initial = '' }: { placeholder: string; onChange: (v: string) => void; initial?: string }) {
+  const [v, setV] = useState(initial)
   useEffect(() => {
     const t = setTimeout(() => onChange(v.trim()), 300)
     return () => clearTimeout(t)
