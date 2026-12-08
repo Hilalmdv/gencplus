@@ -54,6 +54,7 @@ export async function boot() {
     groupSize: 2,
     spots: 3,
     costAzn: 0,
+    phone: "050 123 45 67",
     ...over,
   });
 

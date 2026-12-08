@@ -116,6 +116,7 @@ ALTER TABLE users ADD COLUMN IF NOT EXISTS password_changed_at TIMESTAMPTZ;
 ALTER TABLE users ADD COLUMN IF NOT EXISTS token_version INTEGER NOT NULL DEFAULT 0;
 ALTER TABLE activities ADD COLUMN IF NOT EXISTS hidden_at TIMESTAMPTZ;
 ALTER TABLE activities ADD COLUMN IF NOT EXISTS hidden_reason TEXT NOT NULL DEFAULT '';
+ALTER TABLE activities ADD COLUMN IF NOT EXISTS phone TEXT NOT NULL DEFAULT '';   -- organizer's contact, members only
 ALTER TABLE reports ADD COLUMN IF NOT EXISTS resolved_at TIMESTAMPTZ;
 
 -- Every email the platform tries to send, with the outcome.

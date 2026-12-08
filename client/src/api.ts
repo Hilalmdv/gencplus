@@ -37,7 +37,12 @@ export type Activity = {
 }
 
 export type Participant = { id: number; name: string; joinedAt: string }
-export type ActivityDetail = Activity & { participants: Participant[] }
+export type ActivityDetail = Activity & {
+  participants: Participant[]
+  /** The organizer's number; empty for guests (see hasPhone) and when there is none. */
+  phone: string
+  hasPhone: boolean
+}
 export type PublicUser = Pick<User, 'id' | 'name' | 'city' | 'bio' | 'interests' | 'createdAt'> & {
   official?: boolean
   organizedCount: number

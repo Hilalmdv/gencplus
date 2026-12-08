@@ -62,6 +62,7 @@ export default function NewActivity() {
     groupSize: 1,
     spots: 1,
     costAzn: 0,
+    phone: '',
   })
   const [error, setError] = useState('')
   const [busy, setBusy] = useState(false)
@@ -87,6 +88,7 @@ export default function NewActivity() {
           groupSize: a.groupSize,
           spots: a.spots,
           costAzn: a.costAzn,
+          phone: a.phone,
         })
         setLoaded(true)
       })
@@ -106,6 +108,7 @@ export default function NewActivity() {
     e.preventDefault()
     if (!f.category) return setError('Kateqoriya seçin')
     if (!f.district) return setError('Rayon seçin')
+    if (!f.phone.trim()) return setError('Əlaqə nömrəsini yazın')
     setBusy(true)
     setError('')
     try {
@@ -119,7 +122,7 @@ export default function NewActivity() {
     }
   }
 
-  const done = [Boolean(f.category && f.title.trim().length >= 4), Boolean(f.startsAt && f.district), f.groupSize >= 1 && f.spots >= 1]
+  const done = [Boolean(f.category && f.title.trim().length >= 4), Boolean(f.startsAt && f.district && f.phone.trim()), f.groupSize >= 1 && f.spots >= 1]
   const progress = done.filter(Boolean).length
 
   const startsAtIso = (() => {
@@ -209,7 +212,7 @@ export default function NewActivity() {
             <section className="form-section">
               <div className="form-section-head">
                 <span className={`step ${done[1] ? 'done' : ''}`}>{done[1] ? <Check size={14} strokeWidth={2.5} /> : '02'}</span>
-                <h2>Vaxt və məkan</h2>
+                <h2>Vaxt, məkan və əlaqə</h2>
               </div>
               <div className="grid-2">
                 <label className="field">
@@ -244,16 +247,33 @@ export default function NewActivity() {
                   </select>
                 </label>
               </div>
-              <label className="field">
-                <span className="field-label">Məkan</span>
-                <input
-                  className="input"
-                  maxLength={120}
-                  placeholder="Məs: 28 May metrosu, kafe, park…"
-                  value={f.place}
-                  onChange={(e) => set('place', e.target.value)}
-                />
-              </label>
+              <div className="grid-2">
+                <label className="field">
+                  <span className="field-label">Məkan</span>
+                  <input
+                    className="input"
+                    maxLength={120}
+                    placeholder="Məs: 28 May metrosu, kafe, park…"
+                    value={f.place}
+                    onChange={(e) => set('place', e.target.value)}
+                  />
+                </label>
+                <label className="field">
+                  <span className="field-label">Əlaqə nömrəsi</span>
+                  <input
+                    className="input"
+                    type="tel"
+                    inputMode="tel"
+                    autoComplete="tel"
+                    required
+                    maxLength={30}
+                    placeholder="050 123 45 67"
+                    value={f.phone}
+                    onChange={(e) => set('phone', e.target.value)}
+                  />
+                  <span className="field-hint">Nömrəni yalnız sayta daxil olmuş istifadəçilər görür.</span>
+                </label>
+              </div>
             </section>
 
             <section className="form-section">

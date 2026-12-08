@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState, type CSSProperties, type FormEvent } from 'react'
 import { createPortal } from 'react-dom'
 import { Link, useLocation, useNavigate, useParams } from 'react-router-dom'
-import { ArrowLeft, Check, Flag, Link2, Pencil } from 'lucide-react'
+import { ArrowLeft, Check, Flag, Link2, Lock, Pencil, Phone } from 'lucide-react'
 import { api, type Activity, type ActivityDetail } from '../api'
 import { useAuth } from '../auth'
 import { countdown, dateParts, formatCost } from '../constants'
@@ -289,6 +289,37 @@ export default function ActivityPage() {
             <section className="d-section">
               <h2>Haqqında</h2>
               <p className="description">{a.description}</p>
+            </section>
+          )}
+
+          {(a.phone || a.hasPhone) && (
+            <section className="d-section">
+              <h2>Əlaqə</h2>
+              {a.phone ? (
+                <div className="contact">
+                  <a href={`tel:${a.phone.replace(/\s/g, '')}`} className="btn contact-phone">
+                    <Phone size={16} /> {a.phone}
+                  </a>
+                  <span className="muted">Təşkilatçı {a.owner.name}</span>
+                </div>
+              ) : (
+                <div className="contact contact-locked">
+                  <span className="contact-phone btn" aria-hidden>
+                    <Lock size={16} /> +994 •• ••• •• ••
+                  </span>
+                  <span className="muted">
+                    Nömrəni görmək üçün{' '}
+                    <Link to={`/login?next=/activity/${a.id}`} className="person-link">
+                      daxil olun
+                    </Link>{' '}
+                    və ya{' '}
+                    <Link to={`/login?mode=register&next=/activity/${a.id}`} className="person-link">
+                      hesab yaradın
+                    </Link>
+                    .
+                  </span>
+                </div>
+              )}
             </section>
           )}
 

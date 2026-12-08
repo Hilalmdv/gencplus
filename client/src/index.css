@@ -5721,3 +5721,26 @@ span.chip {
     font-size: 16px;
   }
 }
+
+/* ============ Organizer's phone (members only) ============ */
+.contact {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px 16px;
+}
+.contact-phone {
+  --h: 46px;
+  font-size: 16px;
+  font-variant-numeric: tabular-nums;
+  letter-spacing: 0.01em;
+}
+.contact-locked .contact-phone {
+  color: var(--muted);
+  border-style: dashed;
+  cursor: default;
+  user-select: none;
+}
+.contact-locked .contact-phone:hover {
+  border-color: var(--line-strong);
+}

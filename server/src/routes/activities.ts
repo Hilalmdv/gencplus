@@ -48,6 +48,42 @@ function toActivity(row: any, viewerId?: number) {
   };
 }
 
+/** The full page of one activity. The organizer's phone is for signed-in members only; guests learn there is one. */
+function toDetail(row: any, viewerId: number | undefined, participants: unknown[]) {
+  return {
+    ...toActivity(row, viewerId),
+    phone: viewerId ? row.phone : "",
+    hasPhone: Boolean(row.phone),
+    participants,
+  };
+}
+
+/**
+ * Azerbaijani numbers in any common spelling ("050 123 45 67", "+994501234567", "(050) 123-45-67")
+ * become "+994 50 123 45 67". Anything else is refused, so a post never shows a number nobody can call.
+ */
+export function normalizePhone(input: string) {
+  const digits = input.replace(/\D/g, "");
+  const national = digits.startsWith("994") && digits.length === 12 ? digits.slice(3) : digits.startsWith("0") && digits.length === 10 ? digits.slice(1) : digits.length === 9 ? digits : "";
+  if (!/^[1-9]\d{8}$/.test(national)) return null;
+  return `+994 ${national.slice(0, 2)} ${national.slice(2, 5)} ${national.slice(5, 7)} ${national.slice(7)}`;
+}
+
+const phoneSchema = z
+  .string()
+  .trim()
+  .max(30)
+  .default("")
+  .transform((v, ctx) => {
+    if (!v) return "";
+    const phone = normalizePhone(v);
+    if (!phone) {
+      ctx.addIssue({ code: "custom", message: "Telefon nömrəsi düzgün deyil. Nümunə: 050 123 45 67" });
+      return z.NEVER;
+    }
+    return phone;
+  });
+
 const listSchema = z.object({
   category: z.string().trim().max(40).optional(),
   when: z.enum(["today", "tomorrow", "week", "all"]).default("all"),
@@ -115,7 +151,7 @@ activitiesRouter.get("/activities/:id", optionalAuth, async (req, res) => {
   if ((row.hidden_at || row.owner_blocked_at) && row.owner_id !== req.userId && !(await isAdmin(req.userId))) {
     throw new HttpError(404, "Fəaliyyət tapılmadı");
   }
-  res.json({ ...toActivity(row, req.userId), participants: await loadParticipants(id) });
+  res.json(toDetail(row, req.userId, await loadParticipants(id)));
 });
 
 const createSchema = z.object({
@@ -128,6 +164,7 @@ const createSchema = z.object({
   groupSize: z.coerce.number().int().min(1).max(500).default(1),
   spots: z.coerce.number().int().min(1, "Ən azı 1 nəfər lazım olmalıdır").max(500),
   costAzn: z.coerce.number().int().min(0).max(1000).default(0),
+  phone: phoneSchema,
 });
 
 /** Members post small meetups (up to 50 people); the Gənc+ team may announce bigger events. */
@@ -141,21 +178,27 @@ function checkSize(d: { groupSize: number; spots: number }, role?: string) {
   if (d.spots > 50) throw new HttpError(400, "Ən çox 50 nəfər axtarmaq olar");
 }
 
+/** Members must leave a number people can call; the team's official posts may go without. */
+function checkPhone(d: { phone: string }, role?: string) {
+  if (!d.phone && role !== "admin") throw new HttpError(400, "Əlaqə nömrəsini yazın");
+}
+
 activitiesRouter.post("/activities", requireAuth, async (req, res) => {
   const d = createSchema.parse(req.body);
   checkSize(d, req.userRole);
+  checkPhone(d, req.userRole);
   await checkCategory(d.category);
   const now = Date.now();
   if (d.startsAt.getTime() < now - 5 * 60_000) throw new HttpError(400, "Vaxt keçmişdə ola bilməz");
   if (d.startsAt.getTime() > now + 90 * 24 * 3600_000) throw new HttpError(400, "Ən çox 90 gün əvvəldən planlaşdırmaq olar");
 
   const [row] = await query(
-    `INSERT INTO activities (owner_id, category, title, description, starts_at, district, place, group_size, spots, cost_azn)
-     VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10) RETURNING id`,
-    [req.userId, d.category, d.title, d.description, d.startsAt, d.district, d.place, d.groupSize, d.spots, d.costAzn],
+    `INSERT INTO activities (owner_id, category, title, description, starts_at, district, place, group_size, spots, cost_azn, phone)
+     VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11) RETURNING id`,
+    [req.userId, d.category, d.title, d.description, d.startsAt, d.district, d.place, d.groupSize, d.spots, d.costAzn, d.phone],
   );
   const created = await loadActivity(row.id, req.userId);
-  res.status(201).json({ ...toActivity(created, req.userId), participants: [] });
+  res.status(201).json(toDetail(created, req.userId, []));
 });
 
 activitiesRouter.delete("/activities/:id", requireAuth, async (req, res) => {
@@ -186,14 +229,14 @@ activitiesRouter.post("/activities/:id/join", requireAuth, async (req, res) => {
     if (!inserted.length) throw new HttpError(409, "Təəssüf, yerlər artıq doludur");
   }
   const updated = await loadActivity(id, req.userId);
-  res.json({ ...toActivity(updated, req.userId), participants: await loadParticipants(id) });
+  res.json(toDetail(updated, req.userId, await loadParticipants(id)));
 });
 
 activitiesRouter.delete("/activities/:id/join", requireAuth, async (req, res) => {
   const id = idParam.parse(req.params.id);
   await query("DELETE FROM participations WHERE activity_id = $1 AND user_id = $2", [id, req.userId]);
   const updated = await loadActivity(id, req.userId);
-  res.json({ ...toActivity(updated, req.userId), participants: await loadParticipants(id) });
+  res.json(toDetail(updated, req.userId, await loadParticipants(id)));
 });
 
 /** Activities the current user organizes or joined (upcoming first, then recent past). */
@@ -218,6 +261,7 @@ activitiesRouter.put("/activities/:id", requireAuth, async (req, res) => {
   const id = idParam.parse(req.params.id);
   const d = createSchema.parse(req.body);
   checkSize(d, req.userRole);
+  checkPhone(d, req.userRole);
   await checkCategory(d.category);
   const row = await loadActivity(id, req.userId);
   if (row.owner_id !== req.userId) throw new HttpError(403, "Yalnız təşkilatçı redaktə edə bilər");
@@ -230,12 +274,12 @@ activitiesRouter.put("/activities/:id", requireAuth, async (req, res) => {
 
   await query(
     `UPDATE activities SET category = $2, title = $3, description = $4, starts_at = $5, district = $6, place = $7,
-       group_size = $8, spots = $9, cost_azn = $10
+       group_size = $8, spots = $9, cost_azn = $10, phone = $11
      WHERE id = $1`,
-    [id, d.category, d.title, d.description, d.startsAt, d.district, d.place, d.groupSize, d.spots, d.costAzn],
+    [id, d.category, d.title, d.description, d.startsAt, d.district, d.place, d.groupSize, d.spots, d.costAzn, d.phone],
   );
   const updated = await loadActivity(id, req.userId);
-  res.json({ ...toActivity(updated, req.userId), participants: await loadParticipants(id) });
+  res.json(toDetail(updated, req.userId, await loadParticipants(id)));
 });
 
 /** Public profile: what others can see about a member. */

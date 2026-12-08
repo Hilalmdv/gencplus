@@ -34,6 +34,7 @@ const EMPTY = {
   groupSize: 1,
   spots: 20,
   costAzn: 0,
+  phone: '',
 }
 
 /** Official post by the Gənc+ team: create, or edit one of the admin's own. */
@@ -69,6 +70,7 @@ export default function ActivityForm() {
           groupSize: a.groupSize,
           spots: a.spots,
           costAzn: a.costAzn,
+          phone: a.phone,
         })
         setLoaded(true)
       })
@@ -180,10 +182,16 @@ export default function ActivityForm() {
               </select>
             </label>
           </div>
-          <label className="ad-input">
-            <span>Məkan</span>
-            <input maxLength={120} value={f.place} onChange={(e) => set('place', e.target.value)} placeholder="Məs: Gənclər mərkəzi, 2-ci mərtəbə" />
-          </label>
+          <div className="ad-form-row">
+            <label className="ad-input">
+              <span>Məkan</span>
+              <input maxLength={120} value={f.place} onChange={(e) => set('place', e.target.value)} placeholder="Məs: Gənclər mərkəzi, 2-ci mərtəbə" />
+            </label>
+            <label className="ad-input">
+              <span>Əlaqə nömrəsi (istəyə görə)</span>
+              <input type="tel" inputMode="tel" maxLength={30} value={f.phone} onChange={(e) => set('phone', e.target.value)} placeholder="012 404 55 66" />
+            </label>
+          </div>
 
           <div className="ad-form-row ad-form-row-3">
             <label className="ad-input">

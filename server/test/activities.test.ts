@@ -55,6 +55,9 @@ describe("posting an activity", () => {
     [{ spots: 0 }, "Ən azı 1 nəfər lazım olmalıdır"],
     [{ spots: 51 }, "Ən çox 50 nəfər axtarmaq olar"],
     [{ groupSize: 51 }, "Qrup ən çox 50 nəfər ola bilər"],
+    [{ phone: "" }, "Əlaqə nömrəsini yazın"],
+    [{ phone: "12345" }, "Telefon nömrəsi düzgün deyil. Nümunə: 050 123 45 67"],
+    [{ phone: "+1 202 555 0143" }, "Telefon nömrəsi düzgün deyil. Nümunə: 050 123 45 67"],
     [{ district: "Paris" }, null],
     [{ costAzn: -1 }, null],
     [{ startsAt: "not a date" }, null],
@@ -70,6 +73,49 @@ describe("posting an activity", () => {
     const a = await t.createActivity(admin, { title: "Böyük festival", spots: 300, groupSize: 100 });
     expect(a.owner.official).toBe(true);
     expect(a.total).toBe(400);
+    // Official posts may go without a phone number.
+    const quiet = await t.createActivity(admin, { title: "Nömrəsiz rəsmi elan", phone: "" });
+    expect(quiet).toMatchObject({ phone: "", hasPhone: false });
+  });
+});
+
+describe("the organizer's phone", () => {
+  it.each([
+    ["050 123 45 67", "+994 50 123 45 67"],
+    ["+994501234567", "+994 50 123 45 67"],
+    ["(055) 765-43-21", "+994 55 765 43 21"],
+    ["994 70 111 22 33", "+994 70 111 22 33"],
+    ["12 404 55 66", "+994 12 404 55 66"],
+  ])("stores %s as %s", async (phone, stored) => {
+    const a = await t.createActivity(host.token, { phone });
+    expect(a.phone).toBe(stored);
+  });
+
+  it("is shown to signed-in members only; guests learn there is one", async () => {
+    const a = await t.createActivity(host.token, { title: "Nömrəli elan", phone: "077 300 20 10" });
+    const anon = await t.http().get(`/api/activities/${a.id}`);
+    expect(anon.body).toMatchObject({ phone: "", hasPhone: true });
+    expect(JSON.stringify(anon.body)).not.toContain("300 20 10");
+    const member = await t.http().get(`/api/activities/${a.id}`).set(t.auth(guest.token));
+    expect(member.body).toMatchObject({ phone: "+994 77 300 20 10", hasPhone: true });
+  });
+
+  it("never appears in lists or on profiles, even for members", async () => {
+    await t.createActivity(host.token, { title: "Siyahıda nömrə yoxdur", phone: "051 999 88 77" });
+    const lists = [
+      await t.http().get("/api/activities").set(t.auth(guest.token)),
+      await t.http().get(`/api/users/${host.user.id}`).set(t.auth(guest.token)),
+      await t.http().get("/api/me/activities").set(t.auth(host.token)),
+    ];
+    for (const res of lists) expect(JSON.stringify(res.body)).not.toContain("999 88 77");
+  });
+
+  it("can be changed when editing", async () => {
+    const a = await t.createActivity(host.token);
+    const res = await t.http().put(`/api/activities/${a.id}`).set(t.auth(host.token)).send(t.activityBody({ phone: "0552223344" }));
+    expect(res.body.phone).toBe("+994 55 222 33 44");
+    const bad = await t.http().put(`/api/activities/${a.id}`).set(t.auth(host.token)).send(t.activityBody({ phone: "" }));
+    expect(bad.status).toBe(400);
   });
 });
 
