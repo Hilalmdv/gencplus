@@ -8,7 +8,8 @@
  * would have gone out.
  *
  * Every letter is described once as a `Letter` (headline, details, reason, button …)
- * and rendered twice: as a branded HTML email and as plain text.
+ * and rendered twice: as a branded HTML email and as plain text. With MAIL_FORMAT=text only the
+ * plain text is sent (see plainMail below).
  */
 import nodemailer from "nodemailer";
 import { query } from "./db.js";
@@ -53,7 +54,8 @@ function smtpTransport(host: string, user: string, pass: string): Transport {
   return {
     label: `${host}:${port}`,
     async send(m) {
-      await t.sendMail(m);
+      // No HTML part at all for plain-text letters, not an empty one.
+      await t.sendMail({ ...m, html: m.html || undefined });
     },
   };
 }
@@ -96,7 +98,8 @@ export type Letter = {
   reason?: { label?: string; text: string };
   quote?: { label: string; text: string };
   after?: string[];
-  cta?: { label: string; url: string };
+  /** `required`: the letter is useless without the link, so plain-text mode keeps it. */
+  cta?: { label: string; url: string; required?: boolean };
   note?: string;
   /** Who signs: the whole team or the moderators. */
   from?: "team" | "moderation";
@@ -253,7 +256,15 @@ function renderHtml(l: Letter) {
 </html>`;
 }
 
-function renderText(l: Letter) {
+/**
+ * MAIL_FORMAT=text: letters to members go out as plain text, and only with the links they cannot
+ * work without (a password reset). Gmail sends letters from a new Gmail account that carry HTML or
+ * a link to a free host (*.vercel.app) to spam, while plain text without such links reaches the inbox.
+ * Letters to the team keep their links: they go to the team's own mailbox.
+ */
+const plainMail = () => (process.env.MAIL_FORMAT || "").trim().toLowerCase() === "text";
+
+function renderText(l: Letter, links = true) {
   const out: string[] = [l.title, ""];
   l.intro?.forEach((t) => out.push(t, ""));
   l.steps?.forEach((s, i) => out.push(`${i + 1}. ${s.title} — ${s.text}`));
@@ -263,7 +274,7 @@ function renderText(l: Letter) {
   if (l.reason) out.push(`${l.reason.label ?? "Səbəb"}: ${l.reason.text}`, "");
   if (l.quote) out.push(`${l.quote.label}:`, `“${l.quote.text}”`, "");
   l.after?.forEach((t) => out.push(t, ""));
-  if (l.cta) out.push(`${l.cta.label}: ${l.cta.url}`, "");
+  if (l.cta && (links || l.cta.required)) out.push(`${l.cta.label}: ${l.cta.url}`, "");
   if (l.note) out.push(l.note, "");
   if (l.audience !== "team") out.push("Hörmətlə,", l.from === "moderation" ? "Gənc+ moderasiya komandası" : "Gənc+ komandası");
   return out.join("\n");
@@ -272,8 +283,9 @@ function renderText(l: Letter) {
 /** Sends (or logs) one letter. Never throws: the outcome is returned and recorded. */
 export async function sendMail(to: string, letter: Letter, opts: MailOptions = {}): Promise<MailStatus> {
   const t = getTransport();
-  const text = renderText(letter);
-  const html = renderHtml(letter);
+  const plain = plainMail() && letter.audience !== "team";
+  const text = renderText(letter, !plain);
+  const html = plain ? "" : renderHtml(letter);
   // Secrets (a reset link) go to the recipient but never into the log admins can read.
   const hide = (s: string) => (opts.secret ? s.split(opts.secret).join("••••••") : s);
   let status: MailStatus = "not_configured";
@@ -374,7 +386,7 @@ export const letters = {
       ["Sorğu vaxtı", when()],
       ["Link etibarlıdır", `${minutes} dəqiqə, bir dəfə`],
     ],
-    cta: { label: "Yeni şifrə təyin et", url },
+    cta: { label: "Yeni şifrə təyin et", url, required: true },
     note: `Düymə işləmirsə, bu linki brauzerə köçürün:
 ${url}
 

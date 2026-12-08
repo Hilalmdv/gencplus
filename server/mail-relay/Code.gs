@@ -7,7 +7,7 @@
  * 1. script.google.com → New project → replace the code with this file → Save.
  * 2. Project Settings (gear) → Script Properties → Add: SECRET = the same long random value
  *    as MAIL_RELAY_SECRET on the server.
- * 3. Run `authorize` once in the editor and allow "Send email as you".
+ * 3. Run `authorize` once in the editor and allow access to Gmail.
  * 4. Deploy → New deployment → type Web app → Execute as: Me, Who has access: Anyone → Deploy.
  * 5. Put the web app URL (ends in /exec) into MAIL_RELAY_URL on the server.
  *
@@ -28,10 +28,13 @@ function doPost(e) {
   if (!data.subject || !(data.text || data.html)) return reply({ ok: false, error: 'Empty letter' });
 
   try {
-    var options = { to: data.to, subject: String(data.subject), body: String(data.text || ''), name: String(data.name || 'Gənc+') };
+    // GmailApp, not MailApp: MailApp letters carry an "autogen-java…@google.com" Message-ID
+    // that Gmail's filters associate with abused scripts, so they land in spam. GmailApp sends
+    // through the mailbox itself, like a letter written in Gmail (it also shows up in Sent).
+    var options = { name: String(data.name || 'Gənc+') };
     if (data.html) options.htmlBody = String(data.html);
     if (data.replyTo) options.replyTo = String(data.replyTo);
-    MailApp.sendEmail(options);
+    GmailApp.sendEmail(data.to, String(data.subject), String(data.text || ''), options);
     return reply({ ok: true, left: MailApp.getRemainingDailyQuota() });
   } catch (err) {
     return reply({ ok: false, error: String((err && err.message) || err) });
@@ -43,8 +46,9 @@ function doGet() {
   return reply({ ok: true, relay: 'Gənc+', left: MailApp.getRemainingDailyQuota() });
 }
 
-/** Run once from the editor so Google asks for the "Send email as you" permission. */
+/** Run once from the editor so Google asks for the Gmail permission. */
 function authorize() {
+  GmailApp.getAliases();
   Logger.log('Letters left today: ' + MailApp.getRemainingDailyQuota());
 }
 

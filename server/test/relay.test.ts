@@ -92,6 +92,43 @@ describe("mail relay (Apps Script over HTTPS)", () => {
     expect(await logged(to)).toMatchObject({ status: "failed", error });
   });
 
+  describe("MAIL_FORMAT=text", () => {
+    beforeEach(() => {
+      process.env.MAIL_FORMAT = "text";
+      process.env.SITE_URL = "https://genc.vercel.test";
+      return () => {
+        delete process.env.MAIL_FORMAT;
+        delete process.env.SITE_URL;
+      };
+    });
+
+    it("sends members plain text without HTML or site links, and logs what was sent", async () => {
+      relayAnswers(() => json({ ok: true }));
+      const to = "plain.welcome@test.invalid";
+      expect(await mail.sendMail(to, mail.letters.welcome("Aysel", to))).toBe("sent");
+      expect(sent[0].body.html).toBe("");
+      expect(sent[0].body.text).toContain("Xoş gəldiniz, Aysel!");
+      expect(sent[0].body.text).not.toMatch(/https?:\/\//);
+      expect(await query("SELECT html FROM emails WHERE to_email = $1", [to])).toEqual([{ html: "" }]);
+    });
+
+    it("keeps the link a letter cannot work without", async () => {
+      relayAnswers(() => json({ ok: true }));
+      const url = "https://genc.vercel.test/sifre-yenile?token=T";
+      await mail.sendMail("plain.reset@test.invalid", mail.letters.passwordReset("A", "plain.reset@test.invalid", url, 30));
+      expect(sent[0].body.html).toBe("");
+      expect(sent[0].body.text).toContain(url);
+    });
+
+    it("leaves letters to the team as they were", async () => {
+      relayAnswers(() => json({ ok: true }));
+      const letter = mail.letters.contactToTeam({ id: 1, name: "A", email: "a@test.invalid", topic: "Ümumi sual", message: "Salam, sual var.", member: false });
+      await mail.sendMail("team.copy@test.invalid", letter);
+      expect(sent[0].body.html).toMatch(/^<!doctype html>/);
+      expect(sent[0].body.text).toContain("https://genc.vercel.test/admin/messages");
+    });
+  });
+
   it("names the route in the admin's test letter", () => {
     expect(mail.letters.test("Admin").rows).toContainEqual(["Server", "Google Apps Script (HTTPS)"]);
   });

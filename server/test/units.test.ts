@@ -264,4 +264,18 @@ describe("letters", () => {
     await sendMail(ok, letters.test("A"), { replyTo: "x@test.invalid" });
     expect(outbox().find((m) => m.to === ok)!.replyTo).toBe("x@test.invalid");
   });
+
+  it("MAIL_FORMAT=text sends SMTP letters without an HTML part", async () => {
+    process.env.MAIL_FORMAT = "text";
+    try {
+      const to = "plain.smtp@test.invalid";
+      expect(await sendMail(to, letters.welcome("Aysel", to))).toBe("sent");
+      const m = outbox().find((x) => x.to === to)!;
+      expect(m.html).toBeUndefined();
+      expect(m.text).toContain("Xoş gəldiniz, Aysel!");
+      expect(m.text).not.toMatch(/https?:\/\//);
+    } finally {
+      delete process.env.MAIL_FORMAT;
+    }
+  });
 });
