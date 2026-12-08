@@ -1,39 +1,77 @@
 /**
- * Outgoing email over SMTP.
- *
- * Configure with SMTP_HOST, SMTP_PORT, SMTP_USER, SMTP_PASS (an app password)
- * and optionally MAIL_FROM. Without them nothing is sent: the message is only
- * written to the `emails` table with status "not_configured", so admins can
- * still see what would have gone out.
+ * Outgoing email, by one of two routes:
+ * - MAIL_RELAY_URL + MAIL_RELAY_SECRET: a Google Apps Script web app (mail-relay/Code.gs) that sends
+ *   from the Gmail account over HTTPS. For hosts that block SMTP ports, such as Render's free plan.
+ * - SMTP_HOST, SMTP_PORT, SMTP_USER, SMTP_PASS (an app password): plain SMTP, e.g. locally.
+ * MAIL_FROM is optional with both. Without either route nothing is sent: the message is only
+ * written to the `emails` table with status "not_configured", so admins can still see what
+ * would have gone out.
  *
  * Every letter is described once as a `Letter` (headline, details, reason, button …)
  * and rendered twice: as a branded HTML email and as plain text.
  */
-import nodemailer, { type Transporter } from "nodemailer";
+import nodemailer from "nodemailer";
 import { query } from "./db.js";
 
 export type MailStatus = "sent" | "failed" | "not_configured";
 
-let transporter: Transporter | null | undefined;
+type Outgoing = { from: string; to: string; replyTo?: string; subject: string; text: string; html: string };
+type Transport = { label: string; send: (m: Outgoing) => Promise<void> };
+
+/** "Gənc+ <team@x.az>" → "Gənc+". */
+const senderName = (from: string) => /^\s*"?([^"<]*?)"?\s*</.exec(from)?.[1]?.trim() || "Gənc+";
+
+/** POSTs the letter to the Apps Script web app, which answers {ok:true} or {ok:false, error}. */
+function relayTransport(url: string, secret: string): Transport {
+  return {
+    label: "Google Apps Script (HTTPS)",
+    async send(m) {
+      const res = await fetch(url, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ secret, to: m.to, replyTo: m.replyTo, name: senderName(m.from), subject: m.subject, text: m.text, html: m.html }),
+        // Apps Script answers with a redirect to the result.
+        redirect: "follow",
+        signal: AbortSignal.timeout(30_000),
+      });
+      const raw = await res.text();
+      let data: { ok?: boolean; error?: string };
+      try {
+        data = JSON.parse(raw);
+      } catch {
+        // A Google sign-in page instead of JSON: the web app is not deployed for "Anyone".
+        throw new Error(`Mail relay did not answer with JSON (HTTP ${res.status})`);
+      }
+      if (!data.ok) throw new Error(`Mail relay: ${data.error || `HTTP ${res.status}`}`);
+    },
+  };
+}
+
+function smtpTransport(host: string, user: string, pass: string): Transport {
+  const port = Number(process.env.SMTP_PORT) || 465;
+  const t = nodemailer.createTransport({ host, port, secure: port === 465, auth: { user, pass: pass.replace(/\s+/g, "") } });
+  return {
+    label: `${host}:${port}`,
+    async send(m) {
+      await t.sendMail(m);
+    },
+  };
+}
+
+let transport: Transport | null | undefined;
 
 function getTransport() {
-  if (transporter !== undefined) return transporter;
-  const { SMTP_HOST, SMTP_USER, SMTP_PASS } = process.env;
-  if (!SMTP_HOST || !SMTP_USER || !SMTP_PASS) {
-    transporter = null;
-    return null;
-  }
-  const port = Number(process.env.SMTP_PORT) || 465;
-  transporter = nodemailer.createTransport({
-    host: SMTP_HOST,
-    port,
-    secure: port === 465,
-    auth: { user: SMTP_USER, pass: SMTP_PASS.replace(/\s+/g, "") },
-  });
-  return transporter;
+  if (transport !== undefined) return transport;
+  const { MAIL_RELAY_URL, MAIL_RELAY_SECRET, SMTP_HOST, SMTP_USER, SMTP_PASS } = process.env;
+  if (MAIL_RELAY_URL && MAIL_RELAY_SECRET) transport = relayTransport(MAIL_RELAY_URL.trim(), MAIL_RELAY_SECRET.trim());
+  else if (SMTP_HOST && SMTP_USER && SMTP_PASS) transport = smtpTransport(SMTP_HOST, SMTP_USER, SMTP_PASS);
+  else transport = null;
+  return transport;
 }
 
 export const mailConfigured = () => Boolean(getTransport());
+/** How letters leave the server, for the admin's test letter. */
+export const mailRoute = () => getTransport()?.label ?? "–";
 
 /** Public address of the site, for links inside letters. */
 export const siteUrl = () =>
@@ -245,8 +283,8 @@ export async function sendMail(to: string, letter: Letter, opts: MailOptions = {
   let error = "";
   if (t) {
     try {
-      await t.sendMail({
-        from: process.env.MAIL_FROM || `Gənc+ <${process.env.SMTP_USER}>`,
+      await t.send({
+        from: process.env.MAIL_FROM || `Gənc+ <${process.env.SMTP_USER || teamAddress()}>`,
         to,
         // Answers to a letter reach the team's inbox, so "reply to this email" always works.
         replyTo: opts.replyTo || teamAddress() || undefined,
@@ -593,7 +631,7 @@ Bu sorğunu siz göndərməmisinizsə, məktubu nəzərə almayın: şifrəniz d
     intro: ["Bu məktubu aldınızsa, Gənc+ saytının SMTP ayarları düzgündür: istifadəçilərə gedən bütün bildirişlər bu dizaynla çatacaq."],
     rows: [
       ["Göndərən", by],
-      ["Server", `${process.env.SMTP_HOST ?? "–"}:${process.env.SMTP_PORT ?? "465"}`],
+      ["Server", mailRoute()],
       ["Vaxt", when()],
     ],
     cta: { label: "Məktublar jurnalı", url: `${siteUrl()}/admin/emails` },

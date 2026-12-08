@@ -50,7 +50,8 @@ export default function Overview() {
           <TriangleAlert size={18} />
           <div>
             <strong>SMTP qurulmayıb.</strong> Bloklama və silmə məktubları istifadəçilərə getmir, yalnız “Məktublar” bölməsinə yazılır.
-            Serverin <code>.env</code> faylında <code>SMTP_HOST</code>, <code>SMTP_USER</code> və <code>SMTP_PASS</code> (app password) doldurulmalıdır.
+            Serverdə <code>MAIL_RELAY_URL</code> və <code>MAIL_RELAY_SECRET</code> (Apps Script, Render üçün) və ya <code>SMTP_HOST</code>,{' '}
+            <code>SMTP_USER</code>, <code>SMTP_PASS</code> doldurulmalıdır.
           </div>
         </div>
       )}
