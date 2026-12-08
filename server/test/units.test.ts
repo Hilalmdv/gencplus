@@ -167,6 +167,9 @@ describe("letters", () => {
     expect(mail.html).not.toMatch(/onerror=alert\(1\)>/);
     expect(mail.html).toContain("&lt;script&gt;");
     expect(mail.html.startsWith("<!doctype html>")).toBe(true);
+    // No hidden text (filters treat it as a spam sign) and no links to a developer's machine.
+    expect(mail.html).not.toMatch(/display:\s*none|opacity:\s*0|&#8203;|color:\s*transparent/);
+    expect(mail.html + mail.text).not.toContain("localhost");
     expect(mail.html).toContain(`<title>${letter.subject.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;").replace(/'/g, "&#39;")}</title>`);
 
     // The plain text keeps the words as written.
@@ -231,7 +234,6 @@ describe("letters", () => {
     // A report without a note has no quote block; replies are split into paragraphs.
     expect(letters.reportToTeam({ activityId: 1, title: "T", reason: "r", note: "", reporter: "a", owner: "b", open: 1 }).quote).toBeUndefined();
     expect(letters.contactReply({ id: 1, name: "A", topic: "t", message: "m", reply: "Bir\n\n\nİki\nüç" }).intro).toEqual(["Salam, A.", "Bir", "İki\nüç"]);
-    expect(letters.contactToTeam({ id: 1, name: "A", email: "a@x", topic: "t", message: "x".repeat(300), member: true }).preheader).toHaveLength(120);
   });
 
   it("keeps a secret out of the log admins read, but sends it to the recipient", async () => {

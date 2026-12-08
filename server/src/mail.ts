@@ -86,8 +86,6 @@ type Tone = "brand" | "ok" | "warn" | "bad" | "info";
 
 export type Letter = {
   subject: string;
-  /** Grey line shown next to the subject in the inbox list. */
-  preheader: string;
   tone: Tone;
   /** Small label above the headline, e.g. "Müraciət #12". */
   label: string;
@@ -225,7 +223,6 @@ function renderHtml(l: Letter) {
 </style>
 </head>
 <body style="margin:0;padding:0;background:${COLORS.bg};font-family:${FONT};-webkit-text-size-adjust:100%">
-<div style="display:none;max-height:0;overflow:hidden;opacity:0;color:transparent">${esc(l.preheader)}${"&#8203;&nbsp;".repeat(40)}</div>
 <table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="background:${COLORS.bg}">
 <tr><td align="center" style="padding:32px 14px 40px">
   <table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="max-width:600px">
@@ -349,7 +346,6 @@ export const letters = {
 
   welcome: (name: string, email: string): Letter => ({
     subject: `Xoş gəldiniz, ${name}!`,
-    preheader: "Hesabınız hazırdır. Üç addımda ilk görüşünüzə qədər.",
     tone: "brand",
     label: "Xoş gəldiniz",
     title: `Xoş gəldiniz, ${name}!`,
@@ -369,7 +365,6 @@ export const letters = {
 
   passwordReset: (name: string, email: string, url: string, minutes: number): Letter => ({
     subject: "Şifrənizi yeniləyin",
-    preheader: `Link ${minutes} dəqiqə etibarlıdır və bir dəfə işləyir.`,
     tone: "brand",
     label: "Şifrə bərpası",
     title: "Şifrənizi yeniləyin",
@@ -388,7 +383,6 @@ Bu sorğunu siz göndərməmisinizsə, məktubu nəzərə almayın: şifrəniz d
 
   passwordChanged: (name: string, email: string): Letter => ({
     subject: "Şifrəniz dəyişdirildi",
-    preheader: "Bunu siz etməmisinizsə, dərhal bizə yazın.",
     tone: "info",
     label: "Təhlükəsizlik",
     title: "Şifrəniz dəyişdirildi",
@@ -403,7 +397,6 @@ Bu sorğunu siz göndərməmisinizsə, məktubu nəzərə almayın: şifrəniz d
 
   accountClosed: (name: string): Letter => ({
     subject: "Gənc+ hesabınız bağlandı",
-    preheader: "Hesabınız və elanlarınız silindi. Yenidən görüşənədək!",
     tone: "info",
     label: "Hesab",
     title: "Hesabınız bağlandı",
@@ -418,7 +411,6 @@ Bu sorğunu siz göndərməmisinizsə, məktubu nəzərə almayın: şifrəniz d
 
   userBlocked: (name: string, email: string, reason: string): Letter => ({
     subject: "Gənc+ hesabınız bloklandı",
-    preheader: `Səbəb: ${reason}`,
     tone: "bad",
     label: "Hesab bloklandı",
     title: "Hesabınız bloklandı",
@@ -438,7 +430,6 @@ Bu sorğunu siz göndərməmisinizsə, məktubu nəzərə almayın: şifrəniz d
 
   userUnblocked: (name: string): Letter => ({
     subject: "Gənc+ hesabınız yenidən aktivdir",
-    preheader: "Blok götürüldü, yenidən daxil ola bilərsiniz.",
     tone: "ok",
     label: "Hesab aktivdir",
     title: "Hesabınız yenidən aktivdir",
@@ -452,7 +443,6 @@ Bu sorğunu siz göndərməmisinizsə, məktubu nəzərə almayın: şifrəniz d
 
   userDeleted: (name: string, reason: string): Letter => ({
     subject: "Gənc+ hesabınız silindi",
-    preheader: `Səbəb: ${reason}`,
     tone: "bad",
     label: "Hesab silindi",
     title: "Hesabınız silindi",
@@ -464,7 +454,6 @@ Bu sorğunu siz göndərməmisinizsə, məktubu nəzərə almayın: şifrəniz d
 
   activityHidden: (name: string, title: string, id: number, reason: string): Letter => ({
     subject: `Elanınız gizlədildi: ${title}`,
-    preheader: `Səbəb: ${reason}`,
     tone: "warn",
     label: "Moderasiya",
     title: "Elanınız müvəqqəti gizlədildi",
@@ -478,7 +467,6 @@ Bu sorğunu siz göndərməmisinizsə, məktubu nəzərə almayın: şifrəniz d
 
   activityDeleted: (name: string, title: string, reason: string): Letter => ({
     subject: `Elanınız silindi: ${title}`,
-    preheader: `Səbəb: ${reason}`,
     tone: "bad",
     label: "Moderasiya",
     title: "Elanınız silindi",
@@ -494,7 +482,6 @@ Bu sorğunu siz göndərməmisinizsə, məktubu nəzərə almayın: şifrəniz d
 
   reportReceived: (name: string, title: string, reason: string): Letter => ({
     subject: `Şikayətinizi aldıq: ${title}`,
-    preheader: "Moderatorlar elanı yoxlayacaq.",
     tone: "info",
     label: "Şikayət",
     title: "Şikayətinizi aldıq",
@@ -511,7 +498,6 @@ Bu sorğunu siz göndərməmisinizsə, məktubu nəzərə almayın: şifrəniz d
 
   reportActioned: (name: string, title: string, action: "hidden" | "deleted"): Letter => ({
     subject: `Şikayətiniz əsasında tədbir görüldü: ${title}`,
-    preheader: action === "deleted" ? "Elan platformadan silindi." : "Elan gizlədildi.",
     tone: "ok",
     label: "Şikayət nəticəsi",
     title: "Şikayətiniz əsasında tədbir görüldü",
@@ -528,7 +514,6 @@ Bu sorğunu siz göndərməmisinizsə, məktubu nəzərə almayın: şifrəniz d
 
   reportDismissed: (name: string, title: string): Letter => ({
     subject: `Şikayətinizə baxıldı: ${title}`,
-    preheader: "Qayda pozuntusu aşkar edilmədi.",
     tone: "info",
     label: "Şikayət nəticəsi",
     title: "Şikayətinizə baxıldı",
@@ -550,7 +535,6 @@ Bu sorğunu siz göndərməmisinizsə, məktubu nəzərə almayın: şifrəniz d
     open: number;
   }): Letter => ({
     subject: `Yeni şikayət: ${r.title}`,
-    preheader: `${r.reason} · ${r.open} açıq şikayət`,
     tone: "bad",
     label: "Yeni şikayət",
     title: `“${r.title}” elanından şikayət`,
@@ -571,7 +555,6 @@ Bu sorğunu siz göndərməmisinizsə, məktubu nəzərə almayın: şifrəniz d
 
   contactToTeam: (m: { id: number; name: string; email: string; topic: string; message: string; member: boolean }): Letter => ({
     subject: `Müraciət #${m.id} · ${m.topic} · ${m.name}`,
-    preheader: m.message.slice(0, 120),
     tone: m.topic === "Şikayət" ? "bad" : m.topic === "Texniki problem" ? "warn" : "brand",
     label: `Müraciət #${m.id}`,
     title: `${m.topic}: ${m.name}`,
@@ -590,7 +573,6 @@ Bu sorğunu siz göndərməmisinizsə, məktubu nəzərə almayın: şifrəniz d
 
   contactReceived: (m: { id: number; name: string; topic: string; message: string }): Letter => ({
     subject: `Müraciətinizi aldıq · #${m.id}`,
-    preheader: "Adətən 1-2 iş günü ərzində cavab veririk.",
     tone: "ok",
     label: `Müraciət #${m.id}`,
     title: "Müraciətinizi aldıq",
@@ -611,7 +593,6 @@ Bu sorğunu siz göndərməmisinizsə, məktubu nəzərə almayın: şifrəniz d
 
   contactReply: (m: { id: number; name: string; topic: string; message: string; reply: string }): Letter => ({
     subject: `Re: ${m.topic} · #${m.id}`,
-    preheader: m.reply.slice(0, 120),
     tone: "brand",
     label: `Müraciət #${m.id} · Cavab`,
     title: "Müraciətinizə cavab",
@@ -624,7 +605,6 @@ Bu sorğunu siz göndərməmisinizsə, məktubu nəzərə almayın: şifrəniz d
 
   test: (by: string): Letter => ({
     subject: "Gənc+ · test məktubu",
-    preheader: "SMTP qurulub və məktublar gedir.",
     tone: "ok",
     label: "Test",
     title: "Məktublar işləyir",
